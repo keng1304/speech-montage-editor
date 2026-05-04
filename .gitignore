@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+.env
+*.log
+
+# 使用者私人配置（避免 commit 真實路徑 / 客戶資訊）
+my_*.yaml
+*_private.yaml
+private_config/
+output/
+audio_clips/
+transcripts/
+clips/
+source/

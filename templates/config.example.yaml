@@ -1,0 +1,68 @@
+# Speech Montage Editor · 配置範例
+# ===================================
+# 此範例對應「政策片 · 4 位長官接力 · 11 段 timeline」的典型情境。
+# 改成你的實際 source 路徑 + 講者段落即可。
+
+sequence:
+  timebase: 60
+  ntsc: TRUE          # 60000/1001 = 59.94 (4K 60p 通用)
+  width: 3840
+  height: 2160
+
+# ─────────────────────────────────────────────
+# Sources：每個原始 source 檔的 metadata
+# 用 ffprobe 確認：
+#   ffprobe -v error -select_streams v:0 \
+#     -show_entries stream=width,height,r_frame_rate,codec_name,pix_fmt \
+#     -of default=noprint_wrappers=1 source.mp4
+# ─────────────────────────────────────────────
+sources:
+  speaker_a_press:               # 主場 A · 例：4K 60p slog3 主席台拍
+    path: /path/to/conference_a.MP4
+    width: 3840
+    height: 2160
+    fps_n: 60000
+    fps_d: 1001
+    duration_sec: 3414.4
+
+  speaker_b_youtube:             # 主場 B · 例：YouTube 1080p 30p 既有採訪
+    path: /path/to/youtube_clip.mp4
+    width: 1920
+    height: 1080
+    fps_n: 30
+    fps_d: 1
+    duration_sec: 421.0
+
+  speaker_c_short:               # 短致詞 · 例：辦公室訪談 1080p 60p
+    path: /path/to/short_speech.mp4
+    width: 1920
+    height: 1080
+    fps_n: 60000
+    fps_d: 1001
+    duration_sec: 296.4
+
+  press_conf_2:                  # 第二場記者會 · 例：4K 60p slog3
+    path: /path/to/press_conf_2.MP4
+    width: 3840
+    height: 2160
+    fps_n: 60000
+    fps_d: 1001
+    duration_sec: 1861.86
+
+# ─────────────────────────────────────────────
+# Clips：timeline 從上到下的順序拼接
+# in_sec = source 內的開始秒數
+# dur_sec = 這段要用幾秒
+# ─────────────────────────────────────────────
+clips:
+  - {name: 01_intro,         source: speaker_b_youtube, in_sec: 320.98, dur_sec: 8.2}
+  - {name: 02_main_pillar,   source: speaker_a_press,   in_sec: 2282.0, dur_sec: 16.0}
+  - {name: 03a_lonely_hook,  source: speaker_c_short,   in_sec: 84.0,   dur_sec: 11.0}
+  - {name: 03b_pillar,       source: press_conf_2,      in_sec: 623.0,  dur_sec: 4.0}
+  - {name: 04a_companion_p1, source: press_conf_2,      in_sec: 837.0,  dur_sec: 7.0}
+  - {name: 04a_companion_p2, source: press_conf_2,      in_sec: 853.0,  dur_sec: 8.0}
+  - {name: 04b_optional,     source: press_conf_2,      in_sec: 998.0,  dur_sec: 2.0}
+  - {name: 05_personal_p1,   source: press_conf_2,      in_sec: 1041.0, dur_sec: 10.0}
+  - {name: 05_personal_p2,   source: press_conf_2,      in_sec: 1114.0, dur_sec: 4.0}
+  - {name: 06a_outro_p1,     source: press_conf_2,      in_sec: 627.0,  dur_sec: 9.0}
+  - {name: 06b_outro_p2,     source: press_conf_2,      in_sec: 639.0,  dur_sec: 6.0}
