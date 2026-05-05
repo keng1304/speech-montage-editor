@@ -71,6 +71,52 @@ whisper-cli -m "$WHISPER_MODEL" -l zh -osrt -of "${vid}_srt" path/to/audio.mp3
 ⚠️ **whisper 中文小模型常見錯字**：同音字、罕用字、人名、機構名常錯。第 4 階段修正。
 ⚠️ **YouTube 字幕陷阱**：YT 自動字幕有時被 spam 帳號污染（垃圾廣告字串重複），看到要重跑 whisper。
 
+#### 🔊 Phase 2.5 · SRT 時間戳波型校正（2026-05-05 加）
+
+**痛點**：whisper / YT auto-caption 出來的 SRT 時間戳常有 0.5-3 秒偏移（尤其長片 / 多語切換 / 背景音樂強），多場記者會拼接時對齊會跳。
+
+**核心原理**：
+> SRT 時間戳是 STT 模型推測 / 響度經過 + VAD 是物理測量 — **物理永遠贏推測**
+
+**4 步校正 SOP**：
+
+```bash
+# Step 1: ffmpeg silencedetect 抓 silence 邊界（粗校）
+ffmpeg -i clip.mp3 -af silencedetect=noise=-30dB:d=0.3 -f null - 2>&1 \
+  | grep -E "silence_(start|end)" > silence_log.txt
+
+# Step 2: 算響度經過（dB profile per second）
+ffmpeg -i clip.mp3 -af "loudnorm=print_format=json,astats=metadata=1:reset=1" \
+  -f null - 2>loudness.log
+
+# Step 3: VAD 抓 voice onset（細校 - 用 silero-vad 或 pyannote）
+python -c "
+import torch
+model, utils = torch.hub.load('snakers4/silero-vad', 'silero_vad')
+(get_speech_timestamps, _, read_audio, _, _) = utils
+wav = read_audio('clip.mp3', sampling_rate=16000)
+speech_timestamps = get_speech_timestamps(wav, model, sampling_rate=16000)
+# 輸出 JSON: [{start: 480, end: 12800}, ...] (samples)
+"
+
+# Step 4: SRT 每段起點 snap 到最近 voice onset
+# 容忍 ±0.3s；偏移 > 1s 段標 ⚠️ 給 Phase 4 人工 review
+python templates/srt_align.py clip_srt.srt voice_segments.json -o clip_srt_aligned.srt
+```
+
+**何時必跑**：
+- 多場記者會拼接（同講者跨日 timecode 必須準）
+- 字幕燒進畫面（偏 0.5s 觀眾就感覺得到）
+- 客戶用 SRT 自己剪（給未對齊版會被退）
+
+**何時可跳**：
+- 單場短片 < 60 秒（whisper 在短片偏移小）
+- 純做 sound bite 挑選（剪輯時手工對齊更快）
+
+**跟既有工具棧共用**：同一個 ffmpeg 跑既給 Phase 5 字幕配套用，也給此 Phase 2.5 校正用 — **一次跑兩用**，不額外加成本。
+
+**對位 atom A042**：「不是進步，是更精確的失敗」— 校正只能修時間戳偏移，**改不了 whisper 同音錯字** + **判不到語氣 / 停頓含義**。Phase 4 三方角色 review 仍必須走。
+
 ### Phase 3 · 主題對位精選 sound bite
 
 讀完所有 SRT 後，根據客戶 brief 的「主軸關鍵字」找金句。
@@ -160,3 +206,4 @@ whisper-cli -m "$WHISPER_MODEL" -l zh -osrt -of "${vid}_srt" path/to/audio.mp3
 ## 演進紀錄
 
 - v1.0 — 多場記者會案首次驗證（4 source / 11 段 / 5 位接力 / 4K slog3 + 1080p bt709 mixed）。涵蓋多 fps mix / multi-source XML / 三方角色 review / 客戶並陳版本。
+- v1.1（2026-05-05）— 加 Phase 2.5「SRT 時間戳波型校正」。痛點：whisper / YT auto-caption 時間戳偏 0.5-3s。解法：ffmpeg silencedetect + silero-vad 反推實際 voice onset → snap SRT 每段起點。同 ffmpeg 跑既給 Phase 5 字幕配套用，也給校正用，一次跑兩用。對位 atom A042 邊界：校正修不了 whisper 錯字，Phase 4 review 仍必走。
