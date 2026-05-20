@@ -61,6 +61,31 @@ WHISPER_MODEL="$HOME/.models/whisper/ggml-small.bin"
 whisper-cli -m "$WHISPER_MODEL" -l zh -osrt -of clip_srt path/to/clip.mp3
 ```
 
+#### 台語場景選配：Whisper timestamps + Breeze-ASR-26 文字
+
+Breeze-ASR-26 適合台語語音辨識，但模型輸出是華語字元，且 pipeline 本身不提供 SRT timecode。speech-montage-editor 的 FCP7 XML / SRT 流程仍以 timecode 為核心，所以台語素材改走雙引擎：
+
+1. 中文為主：維持預設 `whisper-cli -l zh -osrt`，直接取得 SRT。
+2. 台語為主或台華混雜：先用 `whisper-cli -l zh -osrt` 取得 timestamps，再用 `templates/whisper_breeze_combo.py --engine dual` 逐段切音檔給 Breeze 重轉文字，保留原 SRT 時間碼。
+3. Breeze 結果只替換字幕文字，不改 segment start/end；若文字長度明顯不合音檔，回 Phase 4 做人工校對，不直接交付。
+
+```bash
+python3 templates/whisper_breeze_combo.py "$AUDIO" \
+  --engine dual \
+  --whisper-model "$HOME/Documents/影像流自動化/.models/whisper/ggml-small.bin" \
+  --out-dir output \
+  --diff
+```
+
+輸出：
+- `output/<audio>.dual.srt`：保留 whisper timecode、文字改為 Breeze-ASR-26 重轉結果
+- `output/<audio>.diff.md`：逐段列出 whisper vs Breeze 差異，Phase 4 校稿時必讀
+
+限制揭露：
+- Breeze-ASR-26 輸出華語字元，不是台語正字。
+- 口音、領域詞、現場噪音會影響準確度。
+- 台語段落一定保留 diff report 給 Keng / 剪輯者人工複核，不能當成免校字幕。
+
 YouTube source 用 yt-dlp 抓字幕或音訊轉錄：
 ```bash
 yt-dlp --write-sub --sub-lang zh "https://youtube.com/..."
