@@ -74,6 +74,21 @@ cd speech-montage-editor
 - `yt-dlp` 選用（YouTube source）
 - Python 3.9+ + `pyyaml` (`pip install pyyaml`)
 
+### 台語素材選配：Breeze-ASR-26
+
+預設流程仍使用 `whisper-cli -osrt` 產生逐字稿與 SRT timecode。台語素材可改用雙引擎流程：先用 Whisper 產生 SRT 時間碼，再用 MediaTek Research `Breeze-ASR-26` 逐段重轉文字，最後輸出保留原時間碼的新 SRT 與逐段 diff report。
+
+Breeze-ASR-26 的輸出是華語字元，不是台語正字；它適合用來改善台語語音的可讀字幕草稿，但仍需要人工校對。這個做法保留既有 XML / SRT 剪輯流程，也讓台語素材有更好的文字起點。
+
+```bash
+python3 templates/whisper_breeze_combo.py audio.wav \
+  --engine dual \
+  --out-dir output \
+  --diff
+```
+
+English: for Taiwanese Hokkien audio, the optional dual-engine workflow keeps Whisper timestamps and replaces each segment's text with a Breeze-ASR-26 transcription. Treat the output as a better subtitle draft, not as a final transcript.
+
 ---
 
 ## 📂 結構
@@ -87,6 +102,8 @@ speech-montage-editor/
 ├── preflight.sh               # 環境檢查
 ├── templates/
 │   ├── _make_xml_multi.py     # FCP7 XML 生成主腳本
+│   ├── breeze_test.py          # Breeze-ASR-26 smoke test
+│   ├── whisper_breeze_combo.py # Whisper timestamps + Breeze text
 │   └── config.example.yaml    # YAML 配置範例
 └── examples/
     └── policy_speech.md       # 政策片 4 場合 5 講者範例
